@@ -1,0 +1,25 @@
+name: Bug
+description: The action fails, or does something else than the README says.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you expected, too.
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Your workflow
+      description: The job with the action is enough.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The log of the step
+      description: Enable debug logging when you start the job again. Look for secrets before you paste it.
+      render: text

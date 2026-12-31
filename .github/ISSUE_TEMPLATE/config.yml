@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problem with DOOM itself
+    url: https://github.com/doomlang/doom/issues/new/choose
+    about: If the command also fails on your computer, it belongs there.
+  - name: Question
+    url: https://github.com/doomlang/doom/discussions
+    about: Ask how something works.
+  - name: Security problem
+    url: https://github.com/doomlang/setup-doom/security/advisories/new
+    about: Report it in private, please.
