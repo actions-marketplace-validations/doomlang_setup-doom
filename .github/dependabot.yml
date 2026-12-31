@@ -1,0 +1,25 @@
+version: 2
+updates:
+  # These end up in dist, so run `npm run build` in the pull request.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: build
+    groups:
+      npm:
+        patterns: ["*"]
+    ignore:
+      # The types belong to the version of Node.js that runs the action.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]

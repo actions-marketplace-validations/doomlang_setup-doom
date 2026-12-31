@@ -1,0 +1,29 @@
+name: release
+
+# Moves the tag of the major version, such as v1, to a release that was published.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  major:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: Move the tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          case $TAG in
+          v[0-9]*.[0-9]*.[0-9]*) ;;
+          *) echo "::error::$TAG is not a version such as v1.0.0" && exit 1 ;;
+          esac
+          git tag --force "${TAG%%.*}"
+          git push --force origin "refs/tags/${TAG%%.*}"

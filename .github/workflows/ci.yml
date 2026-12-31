@@ -1,0 +1,158 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # DOOM changes, too.
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - name: Compare dist with the sources
+        run: |
+          if [ -n "$(git status --porcelain dist)" ]; then
+            git --no-pager diff --stat dist
+            echo "::error::dist does not match src, run 'npm run build' and commit it"
+            exit 1
+          fi
+
+  # Archives like those of a release, from the newest source of DOOM.
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: doomlang/doom
+      - run: sh tools/package.sh dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archive-${{ matrix.os }}
+          path: dist
+          retention-days: 3
+
+  archive-windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: doomlang/doom
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          install: mingw-w64-clang-x86_64-clang git diffutils zip
+      - run: sh tools/package.sh dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archive-windows
+          path: dist
+          retention-days: 3
+
+  use:
+    needs: [archive, archive-windows]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOOM_DOWNLOADS: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: archives
+          merge-multiple: true
+      - name: Offer the archives like a release
+        run: |
+          nohup node tests/serve.mjs archives 8080 > serve.log 2>&1 &
+          sleep 2
+      - id: doom
+        uses: ./
+      - run: doom version && doom doctor
+      - name: Build and test a new package
+        run: |
+          doom new hello
+          cd hello
+          test "$(doom run)" = "Hello from DOOM!"
+          doom build --release
+          printf 'test "numbers" {\n    assert(1 + 1 == 2);\n}\n' >> src/main.dm
+          doom test
+      - name: Check the outputs
+        env:
+          VERSION: ${{ steps.doom.outputs.version }}
+          PLACE: ${{ steps.doom.outputs.path }}
+        run: test "$(doom version)" = "doom $VERSION" && test -d "$PLACE"
+
+  # A second job has to find what the first one saved.
+  cached:
+    needs: use
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOOM_DOWNLOADS: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: archives
+          merge-multiple: true
+      - run: |
+          nohup node tests/serve.mjs archives 8080 > serve.log 2>&1 &
+          sleep 2
+      - id: doom
+        uses: ./
+        with:
+          save-cache: false
+      - name: Build the same without compiling it again
+        env:
+          HIT: ${{ steps.doom.outputs.cache-hit }}
+        run: |
+          test "$HIT" = true
+          before=$(ls "$DOOM_CACHE/objects" | grep -c '\.o$')
+          doom new hello
+          cd hello
+          doom build --release
+          after=$(ls "$DOOM_CACHE/objects" | grep -c '\.o$')
+          echo "$before compiled files before, $after after"
+          test "$before" -gt 0 && test "$before" = "$after"
