@@ -22,7 +22,7 @@ export const digest = (text: string): string => createHash('sha256').update(text
 // your own, nothing deletes files that other programs still want.
 const temporary = (): string => process.env.RUNNER_TEMP || tmpdir();
 const directory = (): string => (process.env.DOOM_CACHE || join(temporary(), 'doom-cache')).replaceAll('\\', '/');
-const paths = (): string[] => [...PARTS, MARKERS].map((part) => `${directory()}/${part}`);
+export const paths = (): string[] => [...PARTS, MARKERS].map((part) => `${directory()}/${part}`);
 const record = (): string => join(temporary(), 'setup-doom-cache.json');
 
 /** Beginnings of keys, from this job to all jobs with this version. */

@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { prefixes } from '../src/cache.ts';
+import * as glob from '@actions/glob';
+import { paths, prefixes } from '../src/cache.ts';
 import { age, keepsAccessTimes, list, prune } from '../src/files.ts';
 import { systemName } from '../src/install.ts';
 
@@ -43,6 +44,15 @@ test('without times, a small cache stays as it is', async () => {
 	const directory = await cache('objects/a.o', 'objects/b.o');
 	const before = await list(directory);
 	assert.deepEqual(await prune(directory, before, null), before);
+});
+
+// The library for the cache finds files with this one. An update of what is below
+// it can break that, and saving only leads to a warning.
+test('the places of the cache are found', async () => {
+	const directory = await cache('objects/a.o', 'lto-12ab', 'programs/x.txt');
+	process.env.DOOM_CACHE = directory;
+	const found = await (await glob.create(paths().join('\n'), { implicitDescendants: false })).glob();
+	assert.deepEqual(found.map((path) => path.slice(directory.length + 1)).sort(), ['lto-12ab', 'objects']);
 });
 
 test('jobs, matrices, and versions have caches of their own', () => {
