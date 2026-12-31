@@ -1,0 +1,52 @@
+name: Setup DOOM
+description: Install the DOOM programming language, and keep compiled files and packages in the cache
+author: The DOOM contributors
+branding:
+  icon: zap
+  color: purple
+
+inputs:
+  version:
+    description: >-
+      Version to install, such as "0.3.0", "0.3", "^0.3", or "latest". Without it,
+      the newest version that the doom.toml allows
+  version-file:
+    description: The doom.toml to read the version from
+    default: doom.toml
+  cache:
+    description: Load compiled files and downloaded packages of earlier runs
+    default: "true"
+  save-cache:
+    description: Also save them at the end of the job. Set it to false to only load them
+    default: "true"
+  cache-key:
+    description: Text that separates this cache from others, if the name of the job is not enough
+    default: ""
+  c-compiler:
+    description: >-
+      C compiler that DOOM uses, such as "gcc" or "zig cc". By default Clang, which
+      is installed on Windows if it is missing
+    default: ""
+  problem-matcher:
+    description: Show errors of the compiler next to the code in pull requests
+    default: "true"
+  token:
+    description: Used to list the versions of DOOM. The default is enough
+    default: ${{ github.token }}
+  matrix:
+    description: Do not set this. It separates the caches of the jobs in a matrix
+    default: ${{ toJSON(matrix) }}
+
+outputs:
+  version:
+    description: The installed version, such as "0.3.0"
+  path:
+    description: The directory of the installation
+  cache-hit:
+    description: Whether files of an earlier run were loaded, "true" or "false"
+
+runs:
+  using: node24
+  main: dist/index.js
+  post: dist/index.js
+  post-if: success()
