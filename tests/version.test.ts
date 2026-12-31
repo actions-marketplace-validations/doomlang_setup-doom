@@ -12,7 +12,7 @@ let asked: string[] = [];
 function answer(...tags: string[]): void {
 	globalThis.fetch = (async (input: string) => {
 		asked.push(input);
-		if (input.endsWith('/latest')) return { url: `https://github.com/doomlang/doom/releases/tag/${tags[0]}` };
+		if (input.endsWith('/latest')) return { status: 200, url: `https://github.com/doomlang/doom/releases/tag/${tags[0]}` };
 		return new Response(JSON.stringify([...tags.map((tag_name) => ({ tag_name, draft: false })), { tag_name: 'v9.0.0', draft: true }, { tag_name: 'std-v0.3.9', draft: false }]));
 	}) as typeof fetch;
 }
@@ -74,6 +74,6 @@ test('a short failure of the network does not matter, and a long one is explaine
 test('problems say what to do', async () => {
 	await assert.rejects(find('newest'), /"newest" is not a version of DOOM/);
 	await assert.rejects(find('^7'), /no release of DOOM fits version "\^7"\. The newest one is 0\.4\.1/);
-	globalThis.fetch = (async () => ({ url: 'https://github.com/doomlang/doom/releases' })) as unknown as typeof fetch;
+	globalThis.fetch = (async () => ({ status: 200, url: 'https://github.com/doomlang/doom/releases' })) as unknown as typeof fetch;
 	await assert.rejects(find('latest'), /there is no release of DOOM/);
 });
