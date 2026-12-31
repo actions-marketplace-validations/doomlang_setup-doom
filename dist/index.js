@@ -70158,8 +70158,21 @@ function _getGlobal(key, defaultValue) {
 // src/releases.ts
 var REPOSITORY = "doomlang/doom";
 var downloads = () => (process.env.DOOM_DOWNLOADS || `https://github.com/${REPOSITORY}/releases`).replace(/\/+$/, "");
+async function ask(url2, options) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const response = await fetch(url2, { ...options, signal: AbortSignal.timeout(3e4) });
+      if (response.status < 500 || attempt === 3) return response;
+    } catch (error2) {
+      const { message, cause } = error2;
+      const reason = cause instanceof Error ? cause.message || cause.code : "";
+      if (attempt === 3) throw new Error(`cannot reach ${url2}: ${reason || message}`);
+    }
+    await new Promise((resolve3) => setTimeout(resolve3, attempt * 1e3));
+  }
+}
 async function latest() {
-  const response = await fetch(`${downloads()}/latest`, { method: "HEAD", signal: AbortSignal.timeout(3e4) });
+  const response = await ask(`${downloads()}/latest`, { method: "HEAD" });
   const version3 = /\/tag\/v([^/]+)$/.exec(response.url)?.[1];
   if (!version3) throw new Error(`there is no release of DOOM at ${downloads()}`);
   return version3;
@@ -70169,9 +70182,8 @@ async function versions(token) {
   const api = process.env.DOOM_DOWNLOADS ? null : "https://api.github.com";
   if (!api) return [await latest()];
   for (let page = 1; ; page += 1) {
-    const response = await fetch(`${api}/repos/${REPOSITORY}/releases?per_page=100&page=${page}`, {
-      headers: { accept: "application/vnd.github+json", "user-agent": "setup-doom", ...token ? { authorization: `Bearer ${token}` } : {} },
-      signal: AbortSignal.timeout(3e4)
+    const response = await ask(`${api}/repos/${REPOSITORY}/releases?per_page=100&page=${page}`, {
+      headers: { accept: "application/vnd.github+json", "user-agent": "setup-doom", ...token ? { authorization: `Bearer ${token}` } : {} }
     });
     if (response.status === 401 && token) return versions("");
     if (!response.ok) throw new Error(`GitHub did not list the versions of DOOM: ${response.status} ${response.statusText}`);

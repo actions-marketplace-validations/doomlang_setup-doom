@@ -59,6 +59,18 @@ test('the requirement is read from the right table', () => {
 	assert.equal(requirementOf('[package]\n# doom = "^1"\n[dependencies]\ndoom = "2"\n'), null);
 });
 
+test('a short failure of the network does not matter, and a long one is explained', async () => {
+	const works = globalThis.fetch;
+	let failures = 1;
+	globalThis.fetch = (async (input: string) => {
+		if (failures-- > 0) throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:80') });
+		return works(input);
+	}) as typeof fetch;
+	assert.equal(await find('latest'), '0.4.1');
+	failures = 9;
+	await assert.rejects(find('latest'), /cannot reach https:\/\/github\.com\/doomlang\/doom\/releases\/latest: connect ECONNREFUSED/);
+});
+
 test('problems say what to do', async () => {
 	await assert.rejects(find('newest'), /"newest" is not a version of DOOM/);
 	await assert.rejects(find('^7'), /no release of DOOM fits version "\^7"\. The newest one is 0\.4\.1/);
